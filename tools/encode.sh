@@ -2,7 +2,7 @@
 # 合成：PNG 序列（+ 可选 WAV）→ H.264 MP4
 # 用法：sh tools/encode.sh [fps=30] [frames_dir=frames/f$fps] [out=out/anhui-banmian.mp4] [audio=audio/mix.wav]
 set -e
-FPS=${1:-30}
+FPS=${1:-60}
 DIR=${2:-frames/f$FPS}
 OUT=${3:-out/anhui-banmian_${FPS}fps.mp4}
 WAV=${4:-audio/mix.wav}

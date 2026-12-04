@@ -8,7 +8,7 @@ import { openFilm, parseArgs } from './browser.mjs';
 import { startServer, ROOT } from './serve.mjs';
 
 const a = parseArgs();
-const fps = parseInt(a.fps || '30', 10);
+const fps = parseInt(a.fps || '60', 10);
 const TOTAL = 137;
 const from = Math.round(parseFloat(a.from ?? '0') * fps);
 const to = Math.min(Math.round(TOTAL * fps) - 1, Math.round(parseFloat(a.to ?? String(TOTAL)) * fps) - (a.to ? 0 : 1));

@@ -11,7 +11,7 @@ import { openFilm, parseArgs } from './browser.mjs';
 import { ROOT } from './serve.mjs';
 
 const a = parseArgs();
-const fps = parseInt(a.fps || '30', 10);
+const fps = parseInt(a.fps || '60', 10);
 const BOUND = Array.from({ length: 21 }, (_, b) => 5 + 6 * b);
 const fr = (t) => Math.round(t * fps) / fps;
 let items = [], cols = parseInt(a.cols || '0', 10), name = a.preset || 'custom';
@@ -27,6 +27,14 @@ if (a.preset === 'panels') {
 } else if (a.preset === 'handoffs') {
   BOUND.forEach((T, b) => [-2, -1, 0, 1, 2].forEach((d) => items.push({ t: fr(T) + d / fps, label: `H${b} ${d >= 0 ? '+' : ''}${d}f  ${(fr(T) + d / fps).toFixed(3)}s` })));
   cols = cols || 5;
+} else if (a.preset === 'panel') {
+  // 单格自查：段内 16 个时间点 + 进出两个过框点各前后 2 帧
+  const k = parseInt(a.k || '1', 10), s = 5 + 6 * (k - 1);
+  [-2, -1, 0, 1, 2].forEach((d) => items.push({ t: fr(s) + d / fps, label: `入框 ${d >= 0 ? '+' : ''}${d}f ${(fr(s) + d / fps).toFixed(3)}s` }));
+  for (let i = 0; i < 15; i++) { const l = 0.2 + i * 0.4; items.push({ t: fr(s + l), label: `${String(k).padStart(2, '0')} 段内 ${l.toFixed(1)}s` }); }
+  [-2, -1, 0, 1, 2].forEach((d) => items.push({ t: fr(s + 6) + d / fps, label: `出框 ${d >= 0 ? '+' : ''}${d}f ${(fr(s + 6) + d / fps).toFixed(3)}s` }));
+  cols = cols || 5;
+  name = `panel${String(k).padStart(2, '0')}`;
 } else if (a.preset === 'around') {
   const at = parseFloat(a.at || '89'), span = parseInt(a.span || '6', 10);
   for (let d = -span; d <= span; d++) items.push({ t: fr(at) + d / fps, label: `${d >= 0 ? '+' : ''}${d}f  ${(fr(at) + d / fps).toFixed(3)}s` });

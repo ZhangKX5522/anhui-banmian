@@ -1,10 +1,11 @@
 // 场景调度、镜头、过框遮罩、风格卡、字幕。renderAt(t) 是唯一入口：同一 t 永远得到同一帧。
 import { locate, panelStart, BOUNDARIES, TOTAL, INTRO, MAIN_END, PANEL, nudgeZoom, smooth, inv, easeInOut, clamp } from '../beat/beat.js';
 import { ribbon, panAt, handoff, BOUNDARY_TYPE } from '../rig/rig.js';
-import { applyLogical, OUT_W, OUT_H, LS, ctext, FONTS, polyPath, makeCanvas } from '../kit/kit.js';
+import { applyLogical, OUT_W, OUT_H, LS, ctext, FONTS, polyPath, makeCanvas, resample } from '../kit/kit.js';
 import { PANELS } from '../scenes/meta.js';
 import { SCENES } from '../scenes/index.js';
 import { CAPTIONS } from './captions.js';
+import { setP, initBrush } from '../kit/brush.js';
 
 const WIPE_HALF = 0.25; // 过框擦除窗口 ±0.25s（一拍）
 const HERO_LOCAL = 3.0; // 片尾画墙用的代表帧（第 2 小节）
@@ -22,8 +23,30 @@ function cameraFor(scene, c) {
 function makeCtx(seg, t) {
   const s0 = segStart(seg);
   const pan = panAt(t), pan0 = panAt(s0);
-  return { t, seg, k: seg, local: t - s0, dur: seg === 0 ? INTRO : seg === 21 ? 137 - MAIN_END : PANEL, pan: [pan[0] - pan0[0], pan[1] - pan0[1]], rib: ribbon(t), p: P, env: ENV };
+  const c = { t, seg, k: seg, local: t - s0, dur: seg === 0 ? INTRO : seg === 21 ? 137 - MAIN_END : PANEL, pan: [pan[0] - pan0[0], pan[1] - pan0[1]], rib: ribbon(t), p: P, env: ENV };
+  c.ribShaped = shapeRibbon(SCENES[seg], c);
+  return c;
 }
+
+const SHAPE_EDGE = 0.6; // 段首/段尾 0.6 s 内，自定义面带形状逐渐回到 rig 轨迹（过框那一帧完全一致）
+/** 场景可提供 shapeRibbon(rib, c) → {pts, w?, ...}：段中自由变形，段首尾自动混回 rig 轨迹 */
+function shapeRibbon(scene, c) {
+  const rib = c.rib;
+  if (!scene.shapeRibbon || !rib.visible) return rib;
+  const custom = scene.shapeRibbon(rib, c);
+  if (!custom || !custom.pts || custom.pts.length < 2) return rib;
+  const n = rib.pts.length;
+  const cp = custom.pts.length === n ? custom.pts : resample(custom.pts, n);
+  const edgeIn = seg0(c) ? 1 : smooth(c.local / SHAPE_EDGE);
+  const edgeOut = c.seg === 21 ? 1 : smooth((c.dur - c.local) / SHAPE_EDGE);
+  const k = Math.min(edgeIn, edgeOut);
+  if (k <= 0) return rib;
+  const pts = rib.pts.map((p, i) => [p[0] + (cp[i][0] - p[0]) * k, p[1] + (cp[i][1] - p[1]) * k]);
+  const w = custom.w == null ? rib.w : rib.w + (custom.w - rib.w) * k;
+  const hp = pts[n - 1], hq = pts[n - 2];
+  return { ...rib, ...custom, pts, w, blend: k, head: { ...rib.head, p: hp, theta: k > 0.5 ? Math.atan2(hp[1] - hq[1], hp[0] - hq[0]) : rib.head.theta } };
+}
+const seg0 = (c) => c.seg === 0;
 
 /** 把第 seg 段在时刻 t 画到 g 上（g 为 p5 实例或 p5.Graphics） */
 function drawSeg(g, seg, t, withRibbon = true) {
@@ -44,7 +67,7 @@ function drawRibbonOf(g, scene, c, cam, setTransform = true) {
   const ctx = g.drawingContext;
   ctx.save();
   if (setTransform) applyLogical(ctx, cam);
-  if (scene.drawRibbon) scene.drawRibbon(g, c.rib, c);
+  if (scene.drawRibbon) scene.drawRibbon(g, c.ribShaped || c.rib, c);
   ctx.restore();
 }
 
@@ -170,10 +193,10 @@ export function renderAt(tIn) {
     m.setTransform(1, 0, 0, 1, 0, 0);
     m.globalCompositeOperation = 'source-over';
     m.clearRect(0, 0, OUT_W, OUT_H);
-    if (r > 0.5 && ac.rib.visible) {
+    if (r > 0.5 && ac.ribShaped.visible) {
       applyLogical(m, acam);
-      const pts = ac.rib.pts;
-      const h = pts[pts.length - 1], th = ac.rib.head.theta;
+      const pts = ac.ribShaped.pts;
+      const h = pts[pts.length - 1], th = ac.ribShaped.head.theta;
       const t0 = pts[0], t1 = pts[1];
       const tb = Math.atan2(t0[1] - t1[1], t0[0] - t1[0]);
       const ext = [[t0[0] + Math.cos(tb) * 3000, t0[1] + Math.sin(tb) * 3000], ...pts, [h[0] + Math.cos(th) * 3000, h[1] + Math.sin(th) * 3000]];
@@ -203,15 +226,17 @@ export function renderAt(tIn) {
 export function boot(container) {
   return new Promise((resolve) => {
     new window.p5((p) => {
-      p.setup = () => {
+      p.setup = async () => {
         p.pixelDensity(1);
         p.createCanvas(OUT_W, OUT_H);
         p.noLoop();
         P = p;
+        setP(p);
         bufA = p.createGraphics(OUT_W, OUT_H); bufA.pixelDensity(1);
         bufB = p.createGraphics(OUT_W, OUT_H); bufB.pixelDensity(1);
         bufM = p.createGraphics(OUT_W, OUT_H); bufM.pixelDensity(1);
         bufT = p.createGraphics(OUT_W, OUT_H); bufT.pixelDensity(1);
+        await initBrush(document.body);
         resolve({ renderAt, canvas: canvasOf(p._renderer) || document.querySelector('canvas'), TOTAL, BOUNDARIES, handoff });
       };
       p.draw = () => {};

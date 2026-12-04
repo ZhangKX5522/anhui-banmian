@@ -8,11 +8,11 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "preview": "node tools/serve.mjs 5173",
-    "check": "node tools/check-handoff.mjs --fps 30",
+    "check": "node tools/check-handoff.mjs --fps 60",
     "contact": "node tools/contact.mjs --preset panels",
     "contact:handoffs": "node tools/contact.mjs --preset handoffs",
-    "render": "node tools/render.mjs --fps 30",
-    "encode": "sh tools/encode.sh 30"
+    "render": "node tools/render.mjs --fps 60",
+    "encode": "sh tools/encode.sh 60"
   },
   "dependencies": {
     "p5": "^2.0.0",
