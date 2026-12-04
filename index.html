@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>安徽牛肉板面 · 预览</title>
+<style>
+  html, body { margin: 0; background: #111; color: #ddd; font: 13px/1.4 -apple-system, "PingFang SC", sans-serif; }
+  #stage { display: flex; justify-content: center; align-items: center; height: calc(100vh - 86px); }
+  #stage canvas { width: auto !important; height: auto !important; max-width: 100%; max-height: 100%; aspect-ratio: 16/9; background: #000; }
+  #bar { height: 86px; padding: 8px 16px; box-sizing: border-box; background: #1b1b1b; }
+  #scrub { width: 100%; }
+  #row { display: flex; gap: 14px; align-items: center; margin-top: 6px; }
+  button, select { background: #2a2a2a; color: #eee; border: 1px solid #444; padding: 3px 10px; border-radius: 4px; }
+  #info { font-family: Menlo, monospace; color: #9fd; }
+  #marks { position: relative; height: 6px; }
+  #marks i { position: absolute; top: 0; width: 1px; height: 6px; background: #f5a; }
+  body.render #bar { display: none; }
+  body.render #stage { height: auto; display: block; }
+  body.render #stage canvas { width: 1920px !important; height: 1080px !important; max-width: none; max-height: none; }
+</style>
+<script src="/node_modules/p5/lib/p5.min.js"></script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="bar">
+  <div id="marks"></div>
+  <input id="scrub" type="range" min="0" max="137" step="0.001" value="0">
+  <div id="row">
+    <button id="play">▶ 播放</button>
+    <select id="fps"><option>30</option><option>60</option></select>
+    <span id="info"></span>
+    <span style="opacity:.6">空格 播放/暂停 · ←/→ 一帧 · Shift+←/→ 一拍 · [ / ] 上/下一格</span>
+  </div>
+</div>
+<script type="module">
+  import { boot, locate } from '/src/main/main.js';
+  import { musicalPos } from '/src/beat/beat.js';
+  const q = new URLSearchParams(location.search);
+  const isRender = q.has('render');
+  if (isRender) document.body.classList.add('render');
+  const film = await boot(document.getElementById('stage'));
+  await document.fonts.ready;
+  window.FILM = film;
+  window.FILM_READY = true;
+  if (!isRender) {
+    const scrub = document.getElementById('scrub'), info = document.getElementById('info');
+    const fpsSel = document.getElementById('fps'), playBtn = document.getElementById('play');
+    const marks = document.getElementById('marks');
+    film.BOUNDARIES.forEach((b) => { const i = document.createElement('i'); i.style.left = (b / film.TOTAL * 100) + '%'; marks.appendChild(i); });
+    let t = parseFloat(q.get('t') || '0'), playing = false, t0 = 0, w0 = 0;
+    const fps = () => parseInt(fpsSel.value, 10);
+    const show = () => {
+      const f = Math.round(t * fps());
+      const tq = f / fps(); // 预览也按帧量化，与导出一致
+      film.renderAt(tq);
+      const L = locate(tq), M = musicalPos(tq);
+      const seg = L.seg === 0 ? 'Intro' : L.seg === 21 ? 'Outro' : String(L.seg).padStart(2, '0');
+      info.textContent = `${tq.toFixed(3)}s  帧 ${f}  段 ${seg} 内 ${L.local.toFixed(2)}s  ${M.section} 小节 ${M.bar} 拍 ${M.beat}`;
+      scrub.value = tq;
+    };
+    const loop = (now) => {
+      if (!playing) return;
+      t = t0 + (now - w0) / 1000;
+      if (t >= film.TOTAL) { t = film.TOTAL - 1 / fps(); playing = false; playBtn.textContent = '▶ 播放'; }
+      show();
+      requestAnimationFrame(loop);
+    };
+    const toggle = () => { playing = !playing; playBtn.textContent = playing ? '❚❚ 暂停' : '▶ 播放'; if (playing) { t0 = t; w0 = performance.now(); requestAnimationFrame(loop); } };
+    playBtn.onclick = toggle;
+    scrub.oninput = () => { t = parseFloat(scrub.value); show(); };
+    addEventListener('keydown', (e) => {
+      const step = e.shiftKey ? 0.5 : 1 / fps();
+      if (e.code === 'Space') { e.preventDefault(); toggle(); }
+      else if (e.key === 'ArrowRight') { t = Math.min(film.TOTAL, t + step); show(); }
+      else if (e.key === 'ArrowLeft') { t = Math.max(0, t - step); show(); }
+      else if (e.key === ']') { const b = film.BOUNDARIES.find((x) => x > t + 1e-6); t = b ?? film.TOTAL - 0.01; show(); }
+      else if (e.key === '[') { const b = [0, ...film.BOUNDARIES].reverse().find((x) => x < t - 1e-6); t = b ?? 0; show(); }
+    });
+    show();
+  }
+</script>
+</body>
+</html>

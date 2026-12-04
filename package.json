@@ -1,0 +1,22 @@
+{
+  "name": "anhui-banmian",
+  "version": "0.1.0",
+  "private": true,
+  "description": "《安徽牛肉板面》代码动画短片（p5.js 逐帧绘制，Puppeteer 导出）",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "preview": "node tools/serve.mjs 5173",
+    "check": "node tools/check-handoff.mjs --fps 30",
+    "contact": "node tools/contact.mjs --preset panels",
+    "contact:handoffs": "node tools/contact.mjs --preset handoffs",
+    "render": "node tools/render.mjs --fps 30",
+    "encode": "sh tools/encode.sh 30"
+  },
+  "dependencies": {
+    "p5": "^2.0.0",
+    "p5.brush": "^3.3.2",
+    "puppeteer-core": "^25.0.0"
+  }
+}
