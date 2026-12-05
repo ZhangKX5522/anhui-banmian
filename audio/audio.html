@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>安徽牛肉板面 · 离线音频合成</title>
+<style>body{font:14px/1.6 system-ui;margin:2em;background:#f1ece0;color:#222}button{font-size:16px;padding:.4em 1em}</style>
+</head>
+<body>
+<h1>安徽牛肉板面 · 离线音频合成</h1>
+<p>OfflineAudioContext，48 kHz 立体声，137 s。由 <code>tools/render-audio.mjs</code> 驱动导出 <code>audio/mix.wav</code>；也可以在这里手动试听。</p>
+<p><button id="go">合成并播放</button> <span id="st"></span></p>
+<script type="module">
+import { synthesize } from './synth.js';
+import * as S from './score.js';
+
+async function loadVoices() {
+  const voices = {};
+  for (const d of S.DIALOG) {
+    try {
+      const r = await fetch(`voice/${d.file}.wav`, { cache: 'no-store' });
+      if (r.ok) voices[d.file] = await r.arrayBuffer();
+      else console.warn(`[audio] 缺少 audio/voice/${d.file}.wav（先运行 sh tools/make-voices.sh），对白跳过`);
+    } catch (e) { console.warn('[audio] 读取对白失败', d.file, e.message); }
+  }
+  return voices;
+}
+
+window.AUDIO = {
+  /** opts: { solo, masterGain } */
+  async render(opts = {}) {
+    const voices = await loadVoices();
+    const t0 = performance.now();
+    const { buffer, lens } = await synthesize({ voices, ...opts });
+    window._buf = buffer;
+    return { ms: Math.round(performance.now() - t0), length: buffer.length, sampleRate: buffer.sampleRate, channels: buffer.numberOfChannels, lens, voices: Object.keys(voices) };
+  },
+  /** 取 Float32 原始数据（base64），ch 声道，[start, start+len) */
+  chunk(ch, start, len) {
+    const d = window._buf.getChannelData(ch).subarray(start, start + len);
+    const u8 = new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+    let s = '';
+    for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    return btoa(s);
+  },
+};
+window.AUDIO_READY = true;
+
+document.getElementById('go').onclick = async () => {
+  const st = document.getElementById('st');
+  st.textContent = '合成中…';
+  const info = await window.AUDIO.render();
+  st.textContent = `完成，用时 ${info.ms} ms`;
+  const ac = new AudioContext({ sampleRate: S.SR });
+  const src = ac.createBufferSource(); src.buffer = window._buf; src.connect(ac.destination); src.start();
+};
+</script>
+</body>
+</html>
