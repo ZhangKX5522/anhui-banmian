@@ -19,12 +19,11 @@ node tools/shot.mjs --t 12.5,55,89       # 单帧 1920×1080 截图 → shots/
 
 ## 渲染最终 60fps 成片
 ```sh
-# 1. （可选，audio/mix.wav 已预生成好；如需重新合成声音再运行这两行）
-sh tools/make-voices.sh
-node tools/render-audio.mjs
+# 1. （可选，不含人声的纯音乐+拟音 audio/mix.wav 已预生成好；如需重新合成声音再运行）
+node tools/render-audio.mjs              # 默认：纯音乐 + 拟音（不含人声对白；加 --solo music 可仅导出纯音乐）
 
 # 2. 逐帧导出全片 8220 帧（60fps，支持中断后续跑；--force 强制重渲）
-node tools/render.mjs --fps 60 --workers 8 --force
+node tools/render.mjs --fps 60 --workers 8
 
 # 3. 合成含音轨的最终 MP4（→ out/anhui-banmian_60fps.mp4）
 sh tools/encode.sh 60

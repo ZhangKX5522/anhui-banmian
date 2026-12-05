@@ -26,9 +26,9 @@ async function loadVoices() {
 }
 
 window.AUDIO = {
-  /** opts: { solo, masterGain } */
+  /** opts: { solo, masterGain, withVoices }（默认纯音乐+拟音，不加载人声对白） */
   async render(opts = {}) {
-    const voices = await loadVoices();
+    const voices = opts.withVoices ? await loadVoices() : {};
     const t0 = performance.now();
     const { buffer, lens } = await synthesize({ voices, ...opts });
     window._buf = buffer;

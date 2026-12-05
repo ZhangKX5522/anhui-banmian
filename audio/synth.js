@@ -1026,6 +1026,7 @@ class Engine {
   // =================================================================
   async dialog(voices) {
     const lens = {};
+    if (!voices || Object.keys(voices).length === 0) return lens;
     const dd = this.out('dialog', 0, 0.06, 1);
     const win = this.chain(this.gain(1), this.filt('highpass', 350, 0.7), this.filt('lowpass', 3000, 0.7));
     win.connect(this.out('dialog', 0.3, 0.5, 0.75));
@@ -1049,11 +1050,13 @@ class Engine {
       s.start(d.t, a / SR); s.stop(d.t + len / rate + 0.05);
       this.chain(s, g, d.fx === 'window' ? win : dd);
     }
-    // 音乐闪避
-    const dg = this.buses.music.duck.gain, low = Math.pow(10, MIX.duckDb / 20);
-    for (const [a, b] of S.duckWindows(lens)) {
-      dg.setValueAtTime(1, a); dg.linearRampToValueAtTime(low, a + 0.1);
-      dg.setValueAtTime(low, b - 0.25); dg.linearRampToValueAtTime(1, b);
+    // 仅在存在人声对白时才做音乐闪避
+    if (Object.keys(lens).length > 0) {
+      const dg = this.buses.music.duck.gain, low = Math.pow(10, MIX.duckDb / 20);
+      for (const [a, b] of S.duckWindows(lens)) {
+        dg.setValueAtTime(1, a); dg.linearRampToValueAtTime(low, a + 0.1);
+        dg.setValueAtTime(low, b - 0.25); dg.linearRampToValueAtTime(1, b);
+      }
     }
     return lens;
   }

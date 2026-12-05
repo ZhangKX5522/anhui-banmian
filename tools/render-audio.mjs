@@ -1,9 +1,10 @@
 // 离线渲染全片音频 → audio/mix.wav（24-bit PCM，48 kHz，立体声）。
 // 用法：
-//   node tools/render-audio.mjs              生成 audio/mix.wav
-//   node tools/render-audio.mjs --stems      另外输出 audio/stems/{music,sfx,dialog}.wav（各自单独过主总线）
-//   node tools/render-audio.mjs --calibrate  反复测量积分响度（ffmpeg ebur128），算出让整体约 −16 LUFS 的
-//                                            MIX.masterGain，并写回 audio/score.js（加 --dry 只打印不写）
+//   node tools/render-audio.mjs              生成纯音乐 + 拟音的 audio/mix.wav（不含人声对白）
+//   node tools/render-audio.mjs --solo music 仅输出纯音乐（不含拟音与人声）
+//   node tools/render-audio.mjs --with-voices 附加 audio/voice/*.wav 人声对白
+//   node tools/render-audio.mjs --stems      另外输出 audio/stems/{music,sfx}.wav
+//   node tools/render-audio.mjs --calibrate  校准 MIX.masterGain 至约 −16 LUFS 并写回 audio/score.js
 //   --out <路径>  --bits 16|24
 import fs from 'node:fs';
 import path from 'node:path';
@@ -108,18 +109,20 @@ try {
     if (!args.dry) { src = src.replace(/masterGain:\s*[\d.]+/, `masterGain: ${g.toFixed(4)}`); fs.writeFileSync(scorePath, src); console.log('[calibrate] 已写回 audio/score.js'); }
   }
 
+  const renderOpts = { withVoices: Boolean(args['with-voices']), solo: args.solo || null };
   const t0 = Date.now();
-  const { info, chs } = await renderOnce(page, {});
+  const { info, chs } = await renderOnce(page, renderOpts);
   const clipped = writeWav(OUT, chs, info.sampleRate);
   console.log(`[render-audio] ${path.relative(ROOT, OUT)}  ${info.length} 帧 = ${(info.length / info.sampleRate).toFixed(3)} s，${info.channels} ch，${info.sampleRate} Hz，${BITS}-bit；合成 ${info.ms} ms，总计 ${Date.now() - t0} ms`);
-  console.log(`[render-audio] 对白文件：${info.voices.join(', ') || '（无）'}；有效时长：${JSON.stringify(info.lens)}`);
+  console.log(`[render-audio] 模式：${renderOpts.solo || (renderOpts.withVoices ? 'music+sfx+dialog' : '纯音乐+拟音（无人声）')}`);
   if (clipped) console.warn(`[render-audio] 警告：${clipped} 个样本超出 ±1 被截断`);
   const m = ebu(OUT);
   if (m) console.log(`[render-audio] 积分响度 ${m.I} LUFS，真峰值 ${m.TP} dBTP，LRA ${m.LRA} LU`);
 
   if (args.stems) {
-    for (const solo of ['music', 'sfx', 'dialog']) {
-      const r = await renderOnce(page, { solo });
+    const stems = renderOpts.withVoices ? ['music', 'sfx', 'dialog'] : ['music', 'sfx'];
+    for (const solo of stems) {
+      const r = await renderOnce(page, { solo, withVoices: renderOpts.withVoices });
       const f = path.join(ROOT, `audio/stems/${solo}.wav`);
       writeWav(f, r.chs, r.info.sampleRate);
       console.log(`[render-audio] 分轨 ${path.relative(ROOT, f)}`);
