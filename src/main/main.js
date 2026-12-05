@@ -1,7 +1,7 @@
 // 场景调度、镜头、过框遮罩、风格卡、字幕。renderAt(t) 是唯一入口：同一 t 永远得到同一帧。
 import { locate, panelStart, BOUNDARIES, TOTAL, INTRO, MAIN_END, PANEL, nudgeZoom, smooth, inv, easeInOut, clamp } from '../beat/beat.js';
 import { ribbon, panAt, handoff, BOUNDARY_TYPE } from '../rig/rig.js';
-import { applyLogical, OUT_W, OUT_H, LS, ctext, FONTS, polyPath, makeCanvas, resample } from '../kit/kit.js';
+import { applyLogical, OUT_W, OUT_H, LS, ctext, FONTS, polyPath, makeCanvas, resample, setCacheScope, evictScope } from '../kit/kit.js';
 import { PANELS } from '../scenes/meta.js';
 import { SCENES } from '../scenes/index.js';
 import { CAPTIONS } from './captions.js';
@@ -51,6 +51,7 @@ const seg0 = (c) => c.seg === 0;
 /** 把第 seg 段在时刻 t 画到 g 上（g 为 p5 实例或 p5.Graphics） */
 function drawSeg(g, seg, t, withRibbon = true) {
   const scene = SCENES[seg];
+  setCacheScope(seg);
   const c = makeCtx(seg, t);
   const cam = cameraFor(scene, c);
   const ctx = g.drawingContext;
@@ -87,6 +88,7 @@ const ENV = {
       bufT.drawingContext.clearRect(0, 0, OUT_W, OUT_H);
       drawSeg(bufT, k, panelStart(k) + HERO_LOCAL, true);
       tileCache.set(k, cropSquare(canvasOf(bufT)));
+      if (k !== 20) evictScope(k); // 片尾只需要小图，回收该格的大纹理缓存
     }
     return tileCache.get(k);
   },

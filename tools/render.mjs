@@ -25,7 +25,9 @@ let done = 0;
 const t0 = Date.now();
 async function worker(id) {
   const film = await openFilm({ server });
-  for (let i = id; i < frames.length; i += workers) {
+  // 连续分块：每个进程只接触少数几格，缓存占用小
+  const a0 = Math.floor((frames.length * id) / workers), a1 = Math.floor((frames.length * (id + 1)) / workers);
+  for (let i = a0; i < a1; i++) {
     const f = frames[i];
     const buf = await film.frame(f / fps);
     fs.writeFileSync(path.join(out, `${String(f).padStart(5, '0')}.png`), buf);

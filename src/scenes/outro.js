@@ -14,7 +14,7 @@ function camAt(t) {
   const lt = t - MAIN_END;
   // 拉远：tile19 充满 → 全墙（含店面）
   const zFar = 0.205;
-  const wallC = [WALL_W / 2, WALL_H / 2 - 120];
+  const wallC = [WALL_W / 2, WALL_H / 2 - 380];
   const c20 = [T20[0] + 500, T20[1] + 500];
   const cWin = [TWIN[0] + 500, TWIN[1] + 500];
   if (lt < 4) {
@@ -49,16 +49,19 @@ function drawWindow(g, t, ox, oy) {
   ctx.fillStyle = lg; ctx.fillRect(0, 0, 1000, 1000);
   // 锅与蒸汽（远处）
   ctx.fillStyle = '#1d140e';
-  ctx.beginPath(); ctx.ellipse(250, 470, 130, 34, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(760, 480, 110, 30, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(140, 560, 95, 26, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(45, 560, 190, 60);
+  ctx.beginPath(); ctx.ellipse(870, 565, 85, 24, 0, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(785, 565, 170, 55);
   ctx.strokeStyle = 'rgba(255,240,220,0.25)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-  steam(t, [[250, 440], [760, 450]], 3, 320).forEach((s) => { ctx.globalAlpha = 0.5 * s.alpha; polyPath(ctx, s.pts); ctx.stroke(); });
+  steam(t, [[140, 530], [870, 540]], 2, 320).forEach((s) => { ctx.globalAlpha = 0.5 * s.alpha; polyPath(ctx, s.pts); ctx.stroke(); });
   ctx.globalAlpha = 1;
   // 老板剪影（示意）
   const bossX = 520 + Math.sin(t * 1.3) * 6;
   ctx.fillStyle = '#20150e';
   ctx.beginPath(); ctx.arc(bossX, 300, 62, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.moveTo(bossX - 150, 600); ctx.quadraticCurveTo(bossX - 140, 380, bossX, 375); ctx.quadraticCurveTo(bossX + 140, 380, bossX + 150, 600); ctx.fill();
+  // 白围裙
+  ctx.fillStyle = 'rgba(240,232,220,0.9)';
+  ctx.beginPath(); ctx.moveTo(bossX - 80, 430); ctx.lineTo(bossX + 80, 430); ctx.lineTo(bossX + 120, 620); ctx.lineTo(bossX - 120, 620); ctx.closePath(); ctx.fill();
   // 柜台
   ctx.fillStyle = '#c9c2b4'; ctx.fillRect(-40, 760, 1080, 40);
   ctx.fillStyle = '#9b9386'; ctx.fillRect(-40, 800, 1080, 200);
@@ -67,6 +70,17 @@ function drawWindow(g, t, ox, oy) {
   if (lt > 8.4) {
     const b = bowl(t);
     const bx = b.c[0], by = lerp(560, b.c[1], push), sc = lerp(0.55, 1, push);
+    // 推碗的双手（碗推到窗口后收回）
+    const handsOut = 1 - smooth(inv(9.8, 10.4, lt));
+    if (handsOut > 0.01) {
+      ctx.save(); ctx.globalAlpha = handsOut;
+      ctx.strokeStyle = '#20150e'; ctx.lineWidth = 46; ctx.lineCap = 'round';
+      [-1, 1].forEach((sd) => {
+        ctx.beginPath(); ctx.moveTo(bossX + sd * 130, 470);
+        ctx.quadraticCurveTo(bx + sd * b.rx * sc * 1.2, by - 120, bx + sd * b.rx * sc * 0.98, by + 6); ctx.stroke();
+      });
+      ctx.restore();
+    }
     drawBowl(g, bx, by, b.rx * sc, b.ry * sc, t);
   }
   // 窗框
@@ -127,8 +141,28 @@ export default {
     // 门头红招牌
     ctx.fillStyle = '#b5231b'; ctx.fillRect(-300, -1150, WALL_W + 600, 700);
     ctext(g, '安徽牛肉板面', WALL_W / 2, -620, { size: 480, align: 'center', font: FONTS.hei, weight: '600', color: '#fff6ea' });
-    // 墙下踢脚
+    // 吊灯与暖光
+    for (let i = 0; i < 4; i++) {
+      const lx = WALL_W * (0.125 + i * 0.25), ly = -380;
+      const lg = ctx.createRadialGradient(lx, ly + 300, 50, lx, ly + 300, 2000);
+      lg.addColorStop(0, 'rgba(255,214,150,0.28)'); lg.addColorStop(1, 'rgba(255,214,150,0)');
+      ctx.fillStyle = lg; ctx.fillRect(lx - 2000, ly - 1700, 4000, 4000);
+      ctx.strokeStyle = '#2b2018'; ctx.lineWidth = 14;
+      ctx.beginPath(); ctx.moveTo(lx, -450); ctx.lineTo(lx, -300); ctx.stroke();
+      ctx.fillStyle = '#2b2018';
+      ctx.beginPath(); ctx.moveTo(lx - 120, -170); ctx.lineTo(lx + 120, -170); ctx.lineTo(lx + 50, -300); ctx.lineTo(lx - 50, -300); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,226,170,0.95)';
+      ctx.beginPath(); ctx.ellipse(lx, -165, 110, 26, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // 墙下踢脚、桌凳剪影
     ctx.fillStyle = '#6d5a48'; ctx.fillRect(-3000, WALL_H + 260, WALL_W + 6000, 1600);
+    ctx.fillStyle = 'rgba(40,28,20,0.85)';
+    for (let i = 0; i < 5; i++) {
+      const tx = 300 + i * 1500;
+      ctx.fillRect(tx, WALL_H + 420, 900, 60);
+      ctx.fillRect(tx + 60, WALL_H + 480, 40, 500); ctx.fillRect(tx + 800, WALL_H + 480, 40, 500);
+      ctx.fillRect(tx - 200, WALL_H + 640, 220, 40); ctx.fillRect(tx + 880, WALL_H + 640, 220, 40);
+    }
 
     const fadeFull = 1 - smooth(inv(0, 0.6, lt));
     // 画框阴影与画

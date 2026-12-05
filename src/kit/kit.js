@@ -53,10 +53,16 @@ export const rgba = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a}
 
 // ---------- 缓存 ----------
 const _cache = new Map();
+let _scope = null;
+/** 设置当前缓存作用域（main 在画某一段时设为段号），用于片尾生成墙面小图后回收内存 */
+export function setCacheScope(s) { _scope = s; }
+/** 回收某个作用域下的全部缓存 */
+export function evictScope(s) { for (const [k, e] of _cache) if (e.scope === s) _cache.delete(k); }
 /** 确定性缓存：同一 key 只生成一次（内容只依赖 key 与参数，不依赖时间） */
 export function cached(key, make) {
-  if (!_cache.has(key)) _cache.set(key, make());
-  return _cache.get(key);
+  let e = _cache.get(key);
+  if (!e) { e = { v: make(), scope: _scope }; _cache.set(key, e); }
+  return e.v;
 }
 
 // ---------- 纸纹 / 材质底 ----------
