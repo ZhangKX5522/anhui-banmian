@@ -1,6 +1,6 @@
 #!/bin/sh
 # 合成：PNG 序列（+ 可选 WAV）→ H.264 MP4
-# 用法：sh tools/encode.sh [fps=30] [frames_dir=frames/f$fps] [out=out/anhui-banmian.mp4] [audio=audio/mix.wav]
+# 用法：sh tools/encode.sh [fps=60] [frames_dir=frames/f$fps] [out=out/anhui-banmian_${fps}fps.mp4] [audio=audio/mix.wav]
 set -e
 FPS=${1:-60}
 DIR=${2:-frames/f$FPS}

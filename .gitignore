@@ -5,3 +5,4 @@ contact/
 out/
 audio/*.wav
 .DS_Store
+audio/voice/*.wav
